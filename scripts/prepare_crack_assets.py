@@ -1,7 +1,9 @@
 """Download the original COCO weights and optionally the official crack dataset."""
 import argparse
 import importlib.util
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import shutil
+import stat
 import subprocess
 import sys
 from urllib.request import urlopen
@@ -21,6 +23,48 @@ def download(url, destination):
         while chunk := response.read(1024 * 1024):
             output.write(chunk)
     partial.replace(destination)
+
+
+def extract_dataset(archive, destination):
+    """Accept flat and crack-seg-prefixed archives without escaping the data root."""
+    destination = destination.resolve()
+    with zipfile.ZipFile(archive) as zipped:
+        entries = []
+        seen = set()
+        for info in zipped.infolist():
+            path = PurePosixPath(info.filename)
+            if (path.is_absolute() or '..' in path.parts or '\\' in info.filename
+                    or (path.parts and ':' in path.parts[0])):
+                raise ValueError(f'Unsafe archive entry: {info.filename}')
+            if stat.S_ISLNK(info.external_attr >> 16):
+                raise ValueError(f'Archive symlinks are not supported: {info.filename}')
+            if path.parts and path.parts[0] == 'crack-seg':
+                path = PurePosixPath(*path.parts[1:])
+            if not path.parts:
+                continue
+            target = (destination / str(path)).resolve()
+            try:
+                target.relative_to(destination)
+            except ValueError:
+                raise ValueError(f'Unsafe archive entry: {info.filename}') from None
+            if target in seen:
+                raise ValueError(f'Duplicate archive destination: {info.filename}')
+            seen.add(target)
+            if target.exists() and not (info.is_dir() and target.is_dir()):
+                raise FileExistsError(f'Refusing to overwrite existing data: {target}')
+            entries.append((info, path, target))
+        top_levels = {path.parts[0] for _, path, _ in entries}
+        if not {'images', 'labels'}.issubset(top_levels):
+            raise ValueError('Dataset ZIP must contain images/ and labels/')
+        # Validate all names and conflicts before writing the first file.
+        for info, _, target in entries:
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with zipped.open(info) as source, target.open('xb') as output:
+                    shutil.copyfileobj(source, output)
+    print(f'Extracted dataset into {destination}')
 
 
 def main():
@@ -43,15 +87,11 @@ def main():
         if not args.download_data:
             raise SystemExit('Copy your crack-seg folder here, or pass --download-data')
         archive = ROOT / '.bootstrap/crack-seg.zip'
-        download(DATA_URL, archive)
-        with zipfile.ZipFile(archive) as zipped:
-            for info in zipped.infolist():
-                target = (ROOT / info.filename).resolve()
-                if not target.is_relative_to((ROOT / 'crack-seg').resolve()):
-                    raise ValueError(f'Unexpected archive entry: {info.filename}')
-                if target.exists() and not info.is_dir():
-                    raise FileExistsError(f'Refusing to overwrite existing data: {target}')
-            zipped.extractall(ROOT)
+        if not archive.exists():
+            download(DATA_URL, archive)
+        else:
+            print(f'Reusing downloaded archive: {archive}')
+        extract_dataset(archive, ROOT / 'crack-seg')
     subprocess.run([sys.executable, str(ROOT / 'detection/tools/convert_crack_to_coco.py')], check=True)
     print('Assets ready. Run: bash detection/tools/train_crack.sh')
 

@@ -99,6 +99,9 @@ rsync -av --exclude '*.cache' crack-seg/ user@server:/path/to/VMamba/crack-seg/
 本地有 3719 张训练图，而官方数据发布说明为 3717 张；因此下载的数据未必与
 本地版本完全一致。转换工具始终按实际文件统计，不依赖 YAML 注释。
 已有图片不会被下载脚本覆盖；单独生成的 COCO JSON 可重新生成。
+下载器兼容 ZIP 中直接包含 `images/`、`labels/` 或外层包含 `crack-seg/` 的
+两种结构，统一解压到项目的 `crack-seg/`。已有 `.bootstrap/crack-seg.zip`
+会被复用，旧版脚本因目录结构检查失败后无需重新下载。
 
 本地当前统计：
 
