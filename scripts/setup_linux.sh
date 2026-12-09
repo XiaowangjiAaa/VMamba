@@ -41,12 +41,18 @@ if [[ ! -x "${TASK_MAMBA}" ]]; then
     tar -xjf "${TASK_ROOT}/.bootstrap/micromamba.tar.bz2" \
         -C "${TASK_ROOT}/.bootstrap" bin/micromamba
 fi
-# No sudo is needed. The driver is supplied by the host; nvcc is local.
-if [[ ! -f "${TASK_ENV}/conda-meta/history" ]]; then
-    "${TASK_MAMBA}" create -y -p "${TASK_ENV}" --override-channels \
-        -c nvidia -c conda-forge python=3.10 pip 'cuda-toolkit=12.1' \
-        gcc_linux-64=11 gxx_linux-64=11
+# Reconcile existing environments too: cuda-toolkit alone has >= dependencies
+# and previously allowed a CUDA 13 nvcc into the CUDA 12.1 metapackage.
+TASK_MAMBA_ACTION=create
+if [[ -f "${TASK_ENV}/conda-meta/history" ]]; then
+    TASK_MAMBA_ACTION=install
 fi
+"${TASK_MAMBA}" "${TASK_MAMBA_ACTION}" -y -p "${TASK_ENV}" \
+    --override-channels --strict-channel-priority \
+    -c nvidia/label/cuda-12.1.1 -c conda-forge python=3.10 pip \
+    'cuda-version=12.1' 'cuda-toolkit=12.1.1' 'cuda-compiler=12.1.1' \
+    'cuda-nvcc=12.1.105' 'cuda-cudart=12.1.105' 'cuda-cudart-dev=12.1.105' \
+    'cuda-cccl=12.1.109' gcc_linux-64=11 gxx_linux-64=11
 export VMAMBA_ENV_DIR="${TASK_ENV}"
 source "${TASK_ROOT}/scripts/activate_server.sh"
 python -m pip install 'pip==24.3.1' 'setuptools==69.5.1' wheel
@@ -57,6 +63,7 @@ python -m pip install -r "${TASK_ROOT}/requirements-server.txt"
 python -m pip install --no-deps --only-binary=:all: 'mmcv==2.1.0' \
     -f https://download.openmmlab.com/mmcv/dist/cu121/torch2.1/index.html
 python -c 'import torch; assert torch.cuda.is_available(), "CUDA driver/GPU is not accessible"'
+python "${TASK_ROOT}/scripts/check_cuda_toolkit.py"
 export MAX_JOBS="${MAX_JOBS:-4}"
 python -m pip install --no-build-isolation --no-deps "${TASK_ROOT}/kernels/selective_scan"
 python "${TASK_ROOT}/scripts/check_server_env.py"

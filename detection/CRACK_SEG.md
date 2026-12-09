@@ -48,6 +48,12 @@ bash scripts/setup_linux.sh --check
 
 激活脚本仅在执行 Conda hook 时临时关闭 `nounset`，结束后恢复调用者的设置。
 
+若编译报 `detected CUDA version (13.x) mismatches ... PyTorch (12.1)`，也使用
+上述更新、重跑安装命令。安装器会重新校正已有环境中的 CUDA 编译器与头文件，
+不需要删除整个环境。仅固定 `cuda-toolkit` 元包不足以约束它的传递依赖，
+因此安装器使用 NVIDIA 固定 12.1.1 渠道及 nvcc/runtime 的明确版本约束，
+并在编译前验证 nvcc 和 CUDA runtime 头文件是否与 PyTorch 匹配。
+
 ## 数据迁移与权重
 
 Git 不提交训练日志、数据集、虚拟环境、模型权重和缓存。
