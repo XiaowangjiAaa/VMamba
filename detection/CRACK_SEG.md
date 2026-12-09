@@ -36,6 +36,18 @@ cd /path/to/VMamba
 source scripts/activate_server.sh
 ```
 
+若旧安装器在 Conda 激活阶段报 `ADDR2LINE: unbound variable`，安装会在 PyTorch
+安装前中断。更新代码后直接重跑安装器即可复用已创建的环境和下载文件：
+
+```bash
+git pull --ff-only
+bash scripts/setup_linux.sh
+source scripts/activate_server.sh
+bash scripts/setup_linux.sh --check
+```
+
+激活脚本仅在执行 Conda hook 时临时关闭 `nounset`，结束后恢复调用者的设置。
+
 ## 数据迁移与权重
 
 Git 不提交训练日志、数据集、虚拟环境、模型权重和缓存。

@@ -1,5 +1,6 @@
 """Download the original COCO weights and optionally the official crack dataset."""
 import argparse
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
@@ -27,6 +28,11 @@ def main():
     parser.add_argument('--download-data', action='store_true',
                         help='Download official data only if crack-seg/images is absent')
     args = parser.parse_args()
+    if importlib.util.find_spec('torch') is None:
+        raise SystemExit('PyTorch is not installed in this environment. First run:\n'
+                         '  bash scripts/setup_linux.sh\n'
+                         '  source scripts/activate_server.sh\n'
+                         'Then rerun this command. Existing downloads will be reused.')
     weight = ROOT / 'checkpoints/vmamba_t_mask_rcnn_coco.pth'
     if not weight.exists():
         download(WEIGHT_URL, weight)
