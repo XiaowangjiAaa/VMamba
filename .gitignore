@@ -1,4 +1,25 @@
 # global
+# Local environments, training artifacts, datasets and downloaded checkpoints.
+.venv/
+.server-env/
+.bootstrap/
+.mamba/
+.env
+.env.*
+!.env.example
+/checkpoints/
+/crack-seg/
+**/runs/
+**/wandb/
+**/*.log
+**/*.log.*
+**/events.out.tfevents.*
+**/*.pth
+**/*.pt
+**/*.ckpt
+**/*.cache
+**/*.pyc
+**/training_logs/
 **/__pycache__
 **/_ignore
 **/.dist_test

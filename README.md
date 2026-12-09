@@ -11,6 +11,11 @@ Paper: ([arXiv 2401.10166](https://arxiv.org/abs/2401.10166))
 
 </div>
 
+**Crack instance segmentation / Linux server training:** see
+[detection/CRACK_SEG.md](detection/CRACK_SEG.md). Includes a one-command Linux
+environment installer, COCO conversion, pretrained weight preparation, and a
+VMamba-T + Mask R-CNN config (batch 16, 100 epochs).
+
 
 ## 🔥 use VMamba with only ***one file*** and in ***fewest steps*** !
 ```bash
