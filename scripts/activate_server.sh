@@ -29,9 +29,23 @@ if [[ "${TASK_ACTIVATE_STATUS}" != 0 ]]; then
     return "${TASK_ACTIVATE_STATUS}" 2>/dev/null || exit "${TASK_ACTIVATE_STATUS}"
 fi
 unset TASK_ACTIVATE_NOUNSET TASK_ACTIVATE_HOOK TASK_ACTIVATE_STATUS
-export CUDA_HOME="${VMAMBA_ENV_DIR}"
+# Keep the build toolkit separate from a previously partially installed env.
+# A user-specified toolkit wins; otherwise prefer our minimal prefix or an
+# existing system 12.1 toolkit. The installer verifies headers before compiling.
+TASK_CUDA_SELECTED="${VMAMBA_CUDA_HOME:-}"
+if [[ -z "${TASK_CUDA_SELECTED}" ]]; then
+    for TASK_CUDA_CANDIDATE in "${TASK_ACTIVATE_ROOT}/.cuda-build" /usr/local/cuda-12.1 /usr/local/cuda-12 /usr/local/cuda "${VMAMBA_ENV_DIR}"; do
+        if [[ -x "${TASK_CUDA_CANDIDATE}/bin/nvcc" ]] \
+            && "${TASK_CUDA_CANDIDATE}/bin/nvcc" --version | grep -qE 'release 12\.1,'; then
+            TASK_CUDA_SELECTED="${TASK_CUDA_CANDIDATE}"
+            break
+        fi
+    done
+fi
+export CUDA_HOME="${TASK_CUDA_SELECTED:-${VMAMBA_ENV_DIR}}"
+unset TASK_CUDA_SELECTED TASK_CUDA_CANDIDATE
 export PATH="${CUDA_HOME}/bin:${PATH}"
-export LD_LIBRARY_PATH="${CUDA_HOME}/lib:${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="${CUDA_HOME}/lib:${VMAMBA_ENV_DIR}/lib:${LD_LIBRARY_PATH:-}"
 export CC="${VMAMBA_ENV_DIR}/bin/x86_64-conda-linux-gnu-cc"
 export CXX="${VMAMBA_ENV_DIR}/bin/x86_64-conda-linux-gnu-c++"
 export PYTHONPATH="${TASK_ACTIVATE_ROOT}/detection:${PYTHONPATH:-}"

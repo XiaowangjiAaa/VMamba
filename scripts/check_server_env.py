@@ -25,7 +25,8 @@ if torch.cuda.get_device_capability()[0] >= 10:
 from mmcv.ops import nms
 boxes = torch.tensor([[0., 0., 10., 10.], [1., 1., 11., 11.]], device='cuda')
 nms(boxes, torch.tensor([0.9, 0.8], device='cuda'), 0.5)
-importlib.import_module('selective_scan_cuda_oflex')
+scan_module = importlib.import_module('selective_scan_cuda_oflex')
+print(f'oflex extension: {scan_module.__file__}')
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'detection'))
 import model  # noqa: E402,F401

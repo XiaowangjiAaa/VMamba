@@ -2,6 +2,7 @@
 # Local environments, training artifacts, datasets and downloaded checkpoints.
 .venv/
 .server-env/
+.cuda-build/
 .bootstrap/
 .mamba/
 .env

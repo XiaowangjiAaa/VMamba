@@ -6,8 +6,9 @@
 ## Linux 服务器快速开始
 
 支持 Linux x86_64、NVIDIA GPU（Ampere/Ada/Hopper）及可用的 NVIDIA 驱动。
-主机需要 `git`、`curl`、`tar`、`bzip2`。安装器将 Python、CUDA Toolkit 和 GCC
-装进项目独立环境，不改动系统 Python 或系统 CUDA，不需要 sudo。
+主机需要 `git`、`curl`、`tar`、`bzip2`。安装器将 Python 和 GCC 装进项目独立环境，
+复用现有 CUDA 12.1；没有兼容 CUDA 时安装独立的小型编译工具链。
+不改动系统 Python 或系统 CUDA，不需要 sudo。
 固定 PyTorch 2.1.0/cu121 的这套环境不支持 Blackwell GPU；这类服务器需另行升级整套依赖。
 
 ```bash
@@ -19,10 +20,17 @@ python scripts/prepare_crack_assets.py --download-data
 bash detection/tools/train_crack.sh
 ```
 
-安装脚本会下载本地 micromamba，创建 `.server-env`，安装 Python 3.10、CUDA
-Toolkit 12.1、GCC 11、PyTorch 2.1.0、MMCV 2.1.0、MMDetection 3.3.0 等依赖，
+安装脚本会下载本地 micromamba，创建 `.server-env`，安装 Python 3.10、
+GCC 11、PyTorch 2.1.0、MMCV 2.1.0、MMDetection 3.3.0 等依赖，
 并编译本项目的 `selective_scan_cuda_oflex`。MMCV 使用预编译 CUDA wheel。
 只安装本地算子，不需要额外安装 mamba-ssm。
+
+CUDA 编译工具链优先选择 `.cuda-build` 或系统 `/usr/local/cuda-12.1`。
+没有兼容版本时，按 `scripts/cuda-build-linux-64.lock` 的精确 URL/校验值安装
+5 个 NVIDIA 包到 `.cuda-build`，总下载约 57 MB，无依赖求解。
+不安装完整 `cuda-toolkit` 元包、Nsight、cuBLAS 静态库等训练不需要的组件。
+源码使用 CUDAStream/CUDAGuard 的直接头文件，避免通过 CUDAContext 间接引入
+cuBLAS/cuSPARSE/cuSOLVER 的开发头文件；计算逻辑不变。
 
 建议预留至少 15 GB 磁盘空间用于环境、安装缓存、数据和训练输出。
 编译并发默认 4，可使用 `MAX_JOBS=2 bash scripts/setup_linux.sh` 降低内存占用。
@@ -48,11 +56,24 @@ bash scripts/setup_linux.sh --check
 
 激活脚本仅在执行 Conda hook 时临时关闭 `nounset`，结束后恢复调用者的设置。
 
-若编译报 `detected CUDA version (13.x) mismatches ... PyTorch (12.1)`，也使用
-上述更新、重跑安装命令。安装器会重新校正已有环境中的 CUDA 编译器与头文件，
-不需要删除整个环境。仅固定 `cuda-toolkit` 元包不足以约束它的传递依赖，
-因此安装器使用 NVIDIA 固定 12.1.1 渠道及 nvcc/runtime 的明确版本约束，
-并在编译前验证 nvcc 和 CUDA runtime 头文件是否与 PyTorch 匹配。
+如果 PyTorch/MMCV 已安装，但扫描算子因 CUDA 版本不匹配或完整 Toolkit
+下载失败而未编译，使用以下修复模式，复用 Python 包与缓存：
+
+```bash
+git pull --ff-only
+MAX_JOBS=2 bash scripts/setup_linux.sh --repair-cuda
+source scripts/activate_server.sh
+bash scripts/setup_linux.sh --check
+```
+
+修复不会再次求解旧 `.server-env` 中的 CUDA Toolkit 元包，也不会重新拉取
+其 Nsight/静态库依赖。旧环境保留不删，新编译使用独立的 CUDA 12.1 前缀。
+编译前验证 nvcc 与 runtime 头文件，安装后实际执行 GPU 前向和反向检查。
+显式选择其他兼容工具链可设置 `VMAMBA_CUDA_HOME=/path/to/cuda-12.1`。
+
+该最小工具链已在 WSL Linux 中实际安装并重新编译成 wheel；从新生成的
+动态库执行 oflex CUDA 前向/反向及一次模型 AMP 训练更新均通过。
+此验证覆盖编译和执行流程，服务器网络下载仍受目标机器的网络状况影响。
 
 ## 数据迁移与权重
 
